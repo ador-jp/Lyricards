@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   }
 
   const sentences = parseSentencePayload(sentenceResult.data);
-  const body = storeWord(makeWord(word, entries[0], sentences), sentenceResult.available, sentences);
+  const body = storeWord(makeWord(word, entries[0], sentences));
   return new Response(body, { headers: { 'content-type': 'application/json' } });
 }
 
@@ -37,9 +37,9 @@ function readCache(word: string) {
   cache.delete(word);
 }
 
-function storeWord(result: ReturnType<typeof makeWord>, sentenceAvailable: boolean, sentences: ReturnType<typeof parseSentencePayload>) {
+function storeWord(result: ReturnType<typeof makeWord>) {
   const body = JSON.stringify(result);
-  if (result.meanings.length && sentenceAvailable && sentences.length && result.exampleUrl) {
+  if (result.meanings.length && result.exampleUrl) {
     if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
     cache.set(result.word, { expiresAt: Date.now() + CACHE_TTL, body });
   }
@@ -121,7 +121,7 @@ export async function POST(request: Request) {
     const entries = dictionary?.available ? parseDictionaryPayload(dictionary.data) : null;
     if (!entries) continue;
     const result = makeWord(word, entries[0], sentences);
-    storeWord(result, sentenceResult.available, sentences);
+    storeWord(result);
     if (result.meanings.length && result.partOfSpeech && result.exampleUrl) results.set(word, result);
   }
   return respond();
