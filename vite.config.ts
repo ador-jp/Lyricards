@@ -1,43 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { sites } from '@openai/sites-vite-plugin';
 import tailwindcss from '@tailwindcss/postcss';
 import vinext from 'vinext';
 import { defineConfig, type Plugin } from 'vite';
-import hostingConfig from './.openai/hosting.json';
 
-const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
-  '00000000-0000-4000-8000-000000000000';
 const LOCAL_STATE_PATH = '.wrangler/state';
-
-const { d1, r2 } = hostingConfig;
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === 'seatbelt';
-
-const localBindingConfig = {
-  main: './worker.ts',
-  compatibility_flags: ['nodejs_compat'],
-  d1_databases: d1
-    ? [
-        {
-          binding: d1,
-          database_name: 'site-creator-d1',
-          database_id: SITE_CREATOR_PLACEHOLDER_DATABASE_ID,
-        },
-      ]
-    : [],
-  r2_buckets: r2
-    ? [
-        {
-          binding: r2,
-          bucket_name: 'site-creator-r2',
-        },
-      ]
-    : [],
-};
 
 function localD1Migrations(): Plugin {
   return {
@@ -46,22 +17,7 @@ function localD1Migrations(): Plugin {
     configureServer: {
       order: 'pre',
       handler(server) {
-        if (!d1) return;
-
         const { root } = server.config;
-        const wranglerDir = join(root, '.wrangler');
-        const configPath = join(wranglerDir, 'lyricards-local-d1.json');
-        mkdirSync(wranglerDir, { recursive: true });
-        writeFileSync(
-          configPath,
-          JSON.stringify({
-            d1_databases: localBindingConfig.d1_databases.map((database) => ({
-              ...database,
-              migrations_dir: '../drizzle',
-            })),
-          }),
-        );
-
         const wrangler = createRequire(import.meta.url).resolve(
           'wrangler/bin/wrangler.js',
         );
@@ -72,10 +28,10 @@ function localD1Migrations(): Plugin {
             'd1',
             'migrations',
             'apply',
-            d1,
+            'DB',
             '--local',
             '--config',
-            configPath,
+            join(root, 'wrangler.json'),
             '--persist-to',
             join(root, LOCAL_STATE_PATH),
           ],
@@ -107,11 +63,9 @@ export default defineConfig(async () => {
       : undefined,
     plugins: [
       vinext(),
-      sites(),
       localD1Migrations(),
       cloudflare({
         viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] },
-        config: localBindingConfig,
         persistState: { path: LOCAL_STATE_PATH },
       }),
     ],

@@ -2,7 +2,7 @@
 
 英語の歌詞から単語を抽出し、意味と日常例文をまとめる単語帳アプリです。
 
-**Live:** https://lyricards.uchizawa0103.chatgpt.site
+**Live (after first deploy):** `https://lyricards.<subdomain>.workers.dev`
 
 ## Features
 
@@ -36,6 +36,19 @@ npm test
 npm run build
 ```
 
+## Deploy to Cloudflare
+
+Cloudflare Workers と D1 の無料枠でデプロイできます。
+
+1. Cloudflare ダッシュボードの **Workers & Pages** で `workers.dev` のサブドメインを設定します。
+2. 対象の Cloudflare アカウントに限定し、**Account → Workers Scripts → Edit** と **Account → D1 → Edit** の権限を持つ API トークンを作成します。
+3. GitHub リポジトリの **Settings → Secrets and variables → Actions** に、API トークンを `CLOUDFLARE_API_TOKEN`、Cloudflare のアカウント ID を `CLOUDFLARE_ACCOUNT_ID` として登録します。
+4. `main` への push または **Actions → Deploy to Cloudflare → Run workflow** でデプロイします。ワークフローは D1 データベース `lyricards` を再利用し、なければ作成します。マイグレーションの適用後、Worker をデプロイします。
+
+`wrangler.json` のデータベース ID はローカル用の仮の値です。デプロイ時にワークフローが実際の ID に置き換えるので、リポジトリに ID を登録する必要はありません。
+
+旧 ChatGPT Sites から D1 のデータやブラウザの識別子は自動で引き継がれません。切り替え前に、旧サイトの「CSVを書き出す」で既存の単語帳をバックアップしてください。
+
 ### Sentry tracing
 
 API tracing is disabled unless the Worker has a runtime `SENTRY_DSN` binding.
@@ -51,12 +64,9 @@ the execution context's `waitUntil`, without delaying responses.
 Both errors and transactions omit request headers, cookies, user IP addresses,
 and request/upstream URL query strings.
 
-`.openai/hosting.json` identifies the hosted project and its D1/R2 bindings;
-it does not contain Sentry credentials. Set the bindings in the hosting
-provider's runtime environment/secret settings for project
-`appgprj_6aac98b0151c8191bde9b132169d3115`. If managing its Cloudflare Worker
-directly, use Workers & Pages → the deployed Worker → Settings → Variables
-and Secrets (`SENTRY_DSN` as a secret, the other two as text variables).
+For production, use Cloudflare Workers & Pages → lyricards → Settings →
+Variables and Secrets (`SENTRY_DSN` as a secret, the other two as text
+variables).
 Local `.dev.vars` values are not deployed.
 
 ## Stack

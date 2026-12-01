@@ -1,0 +1,49 @@
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: lyricards-production
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Migrate D1 and deploy the built Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          find_database_id() {
+            npx wrangler d1 list --json | jq -r '.[] | select(.name == "lyricards") | .uuid'
+          }
+          database_id="$(find_database_id)"
+          if [[ -z "$database_id" ]]; then
+            npx wrangler d1 create lyricards --no-update-config
+            database_id="$(find_database_id)"
+          fi
+          if [[ ! "$database_id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+            echo "::error::Could not resolve the lyricards D1 database ID."
+            exit 1
+          fi
+          for config in wrangler.json dist/server/wrangler.json; do
+            jq --arg id "$database_id" '(.d1_databases[] | select(.binding == "DB").database_id) = $id' "$config" > "$config.tmp"
+            mv "$config.tmp" "$config"
+          done
+          npx wrangler d1 migrations apply lyricards --remote --config wrangler.json
+          npx wrangler deploy --config dist/server/wrangler.json
