@@ -2,7 +2,7 @@
 
 英語の歌詞から単語を抽出し、意味と日常例文をまとめる単語帳アプリです。
 
-**Live (after first deploy):** `https://lyricards.<subdomain>.workers.dev`
+**Live:** https://lyricards.donquijote0103.workers.dev
 
 ## Features
 
@@ -38,14 +38,13 @@ npm run build
 
 ## Deploy to Cloudflare
 
-Cloudflare Workers と D1 の無料枠でデプロイできます。
+Cloudflare Workers Builds が `main` への push を検知し、Lyricards を自動でデプロイします。GitHub Actions のシークレット設定は不要です。
 
-1. Cloudflare ダッシュボードの **Workers & Pages** で `workers.dev` のサブドメインを設定します。
-2. 対象の Cloudflare アカウントに限定し、**Account → Workers Scripts → Edit** と **Account → D1 → Edit** の権限を持つ API トークンを作成します。
-3. GitHub リポジトリの **Settings → Secrets and variables → Actions** に、API トークンを `CLOUDFLARE_API_TOKEN`、Cloudflare のアカウント ID を `CLOUDFLARE_ACCOUNT_ID` として登録します。
-4. `main` への push または **Actions → Deploy to Cloudflare → Run workflow** でデプロイします。ワークフローは D1 データベース `lyricards` を再利用し、なければ作成します。マイグレーションの適用後、Worker をデプロイします。
+Workers Builds は D1 のマイグレーションを適用しません。`drizzle/` に新しいマイグレーションを追加した場合は、デプロイ前に、対象の Cloudflare アカウントにログインした状態でリポジトリのルートから次を実行してください。
 
-`wrangler.json` のデータベース ID はローカル用の仮の値です。デプロイ時にワークフローが実際の ID に置き換えるので、リポジトリに ID を登録する必要はありません。
+```bash
+npx wrangler d1 migrations apply lyricards --remote
+```
 
 旧 ChatGPT Sites から D1 のデータやブラウザの識別子は自動で引き継がれません。切り替え前に、旧サイトの「CSVを書き出す」で既存の単語帳をバックアップしてください。
 

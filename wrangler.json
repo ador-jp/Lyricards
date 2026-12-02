@@ -9,7 +9,7 @@
     {
       "binding": "DB",
       "database_name": "lyricards",
-      "database_id": "00000000-0000-4000-8000-000000000000",
+      "database_id": "cf9de1e4-7a2b-44c4-ac1b-e7aab99ef8be",
       "migrations_dir": "drizzle"
     }
   ]
