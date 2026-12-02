@@ -2,7 +2,7 @@
 
 英語の歌詞から単語を抽出し、意味と日常例文をまとめる単語帳アプリです。
 
-**Live:** https://lyricards.uchizawa0103.chatgpt.site
+**Live:** https://lyricards.donquijote0103.workers.dev
 
 ## Features
 
@@ -36,6 +36,18 @@ npm test
 npm run build
 ```
 
+## Deploy to Cloudflare
+
+Cloudflare Workers Builds が `main` への push を検知し、Lyricards を自動でデプロイします。GitHub Actions のシークレット設定は不要です。
+
+Workers Builds は D1 のマイグレーションを適用しません。`drizzle/` に新しいマイグレーションを追加した場合は、デプロイ前に、対象の Cloudflare アカウントにログインした状態でリポジトリのルートから次を実行してください。
+
+```bash
+npx wrangler d1 migrations apply lyricards --remote
+```
+
+旧 ChatGPT Sites から D1 のデータやブラウザの識別子は自動で引き継がれません。切り替え前に、旧サイトの「CSVを書き出す」で既存の単語帳をバックアップしてください。
+
 ### Sentry tracing
 
 API tracing is disabled unless the Worker has a runtime `SENTRY_DSN` binding.
@@ -51,12 +63,9 @@ the execution context's `waitUntil`, without delaying responses.
 Both errors and transactions omit request headers, cookies, user IP addresses,
 and request/upstream URL query strings.
 
-`.openai/hosting.json` identifies the hosted project and its D1/R2 bindings;
-it does not contain Sentry credentials. Set the bindings in the hosting
-provider's runtime environment/secret settings for project
-`appgprj_6aac98b0151c8191bde9b132169d3115`. If managing its Cloudflare Worker
-directly, use Workers & Pages → the deployed Worker → Settings → Variables
-and Secrets (`SENTRY_DSN` as a secret, the other two as text variables).
+For production, use Cloudflare Workers & Pages → lyricards → Settings →
+Variables and Secrets (`SENTRY_DSN` as a secret, the other two as text
+variables).
 Local `.dev.vars` values are not deployed.
 
 ## Stack
