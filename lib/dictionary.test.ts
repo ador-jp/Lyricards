@@ -109,8 +109,11 @@ void test('batch dictionary validates words before fetching', async t => {
 
 void test('batch dictionary makes one filtered OR query and returns only fully enriched words', async t => {
   const urls: URL[] = [];
-  t.mock.method(globalThis, 'fetch', async (url: string) => {
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
     const parsed = new URL(url);
+    assert.deepEqual(init?.headers, parsed.hostname === 'api.tatoeba.org'
+      ? { accept: 'application/json', 'user-agent': 'Lyricards (+https://lyricards.donquijote0103.workers.dev)' }
+      : { accept: 'application/json' });
     urls.push(parsed);
     return Response.json(parsed.hostname === 'api.tatoeba.org' ? sentences : [{ ...dictionary[0], word: parsed.searchParams.get('sp') }]);
   });
