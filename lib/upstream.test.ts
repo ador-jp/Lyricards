@@ -8,20 +8,23 @@ import { GET as searchSongs } from '../app/api/songs/route.ts';
 import { dailyFallback } from './vocabulary.ts';
 import { fetchUpstream } from './upstream.ts';
 
-void test('upstream requests identify Lyricards and preserve a supplied signal', async t => {
-  const signal = new AbortController().signal;
-  const response = Response.json({});
-  const fetch = t.mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
-    const headers = new Headers(init?.headers);
-    assert.equal(headers.get('user-agent'), 'Lyricards (+https://lyricards.donquijote0103.workers.dev)');
-    assert.equal(headers.get('accept'), 'application/json');
-    assert.ok(init?.signal instanceof AbortSignal);
-    return response;
+for (const host of ['api.tatoeba.org', 'api.datamuse.com', 'example.test', 'api.tatoeba.org.example.test']) {
+  void test(`upstream requests to ${host} use host-specific headers and preserve a supplied signal`, async t => {
+    const signal = new AbortController().signal;
+    const response = Response.json({});
+    const fetch = t.mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get('user-agent'), host === 'api.tatoeba.org' ? 'Lyricards (+https://lyricards.donquijote0103.workers.dev)' : null);
+      assert.equal(headers.get('accept'), 'application/json');
+      assert.deepEqual([...headers.keys()], host === 'api.tatoeba.org' ? ['accept', 'user-agent'] : ['accept']);
+      assert.ok(init?.signal instanceof AbortSignal);
+      return response;
+    });
+    assert.equal(await fetchUpstream(`https://${host}/default`), response);
+    assert.equal(await fetchUpstream(`https://${host}/deadline`, signal), response);
+    assert.equal(fetch.mock.calls[1].arguments[1]?.signal, signal);
   });
-  assert.equal(await fetchUpstream('https://example.test/default'), response);
-  assert.equal(await fetchUpstream('https://example.test/deadline', signal), response);
-  assert.equal(fetch.mock.calls[1].arguments[1]?.signal, signal);
-});
+}
 
 function mockUpstream(t: TestContext, respond: (host: string, expire: () => never, url: URL) => Response) {
   const deadlines = new Map<AbortSignal, AbortController>();
