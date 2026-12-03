@@ -49,7 +49,7 @@ function storeWord(result: ReturnType<typeof makeWord>) {
 async function getJson(url: string, signal?: AbortSignal) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await (signal ? fetch(url, { headers: { accept: 'application/json' }, signal }) : fetchUpstream(url));
+      const response = await fetchUpstream(url, signal);
       if (response.ok) return { available: true, data: await response.json() };
     } catch {
       // Retry transient upstream and JSON parsing failures once.

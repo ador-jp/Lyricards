@@ -6,6 +6,22 @@ import { GET as lookupDictionary } from '../app/api/dictionary/route.ts';
 import { GET as lookupGenius } from '../app/api/genius/route.ts';
 import { GET as searchSongs } from '../app/api/songs/route.ts';
 import { dailyFallback } from './vocabulary.ts';
+import { fetchUpstream } from './upstream.ts';
+
+void test('upstream requests identify Lyricards and preserve a supplied signal', async t => {
+  const signal = new AbortController().signal;
+  const response = Response.json({});
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get('user-agent'), 'Lyricards (+https://lyricards.donquijote0103.workers.dev)');
+    assert.equal(headers.get('accept'), 'application/json');
+    assert.ok(init?.signal instanceof AbortSignal);
+    return response;
+  });
+  assert.equal(await fetchUpstream('https://example.test/default'), response);
+  assert.equal(await fetchUpstream('https://example.test/deadline', signal), response);
+  assert.equal(fetch.mock.calls[1].arguments[1]?.signal, signal);
+});
 
 function mockUpstream(t: TestContext, respond: (host: string, expire: () => never, url: URL) => Response) {
   const deadlines = new Map<AbortSignal, AbortController>();
