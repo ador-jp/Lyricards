@@ -272,6 +272,8 @@ export default function Home() {
       ? `${savedWordCount}語を保存しました。続けて次の曲を検索できます。`
       : pendingSaveMessage);
     if (geniusRequest.current === requestId) {
+      searchRequest.current += 1;
+      setSearching(false);
       setQuery(''); setSongs([]); setSearchStatus('');
       geniusRequest.current += 1;
       setSelected(null); setLyrics(''); setDetails({}); setLoading(false);

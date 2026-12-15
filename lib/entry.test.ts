@@ -316,7 +316,7 @@ void test('save keeps a rejected draft and distinguishes validation from connect
     const cached: unknown[] = [];
     const state: Record<string, unknown> = {
       selected: { trackName: 'Song', artistName: 'Artist' }, lyrics: 'dream', words: valid.words,
-      geniusRequest: { current: 0 }, extractWords: () => valid.words, mergeEntries, isValidEntry,
+      geniusRequest: { current: 0 }, searchRequest: { current: 0 }, extractWords: () => valid.words, mergeEntries, isValidEntry,
       invalidEntryMessage: '保存条件', ownerChangedMessage: '保存先が変わりました', pendingSaveMessage: 'サーバーへの保存を再試行',
       ensureEntryOwner: () => 'owner-1', document: { cookie: `lyricards_owner=${currentOwner}` }, readEntryOwner,
       cacheServerEntries: () => {}, setSyncWarning: () => {},
@@ -330,7 +330,7 @@ void test('save keeps a rejected draft and distinguishes validation from connect
         return new Response(null, { status });
       },
     };
-    for (const name of ['setStatus', 'setSaving', 'setHistory', 'setQuery', 'setSongs', 'setSearchStatus', 'setSelected', 'setLyrics', 'setDetails', 'setGeniusUrl', 'setGeniusStatus', 'setGeniusLoading', 'setLoading']) {
+    for (const name of ['setStatus', 'setSaving', 'setHistory', 'setQuery', 'setSongs', 'setSearchStatus', 'setSelected', 'setLyrics', 'setDetails', 'setGeniusUrl', 'setGeniusStatus', 'setGeniusLoading', 'setLoading', 'setSearching']) {
       calls[name] = [];
       state[name] = (value: unknown) => { calls[name].push(value); };
     }
@@ -501,5 +501,35 @@ void test('a song search answered after the query was edited does not show its r
     assert.deepEqual(calls.setSearching, edited ? [true] : [true, false]);
     assert.equal(calls.setSongs.length, edited || !ok ? 0 : 1);
     assert.deepEqual(calls.setSearchStatus, edited ? ['検索中…'] : ['検索中…', ok ? '' : '曲の検索サービスに接続できませんでした。少し待って再試行してください。']);
+  }
+});
+
+void test('saving a notebook clears an in-flight song search without letting its response update the reset form', async () => {
+  const source = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
+  const handlers = source.slice(source.indexOf('  async function searchSongs('), source.indexOf('  function discardRejected()'));
+  for (const searchStatus of [200, 503]) {
+    const response = Promise.withResolvers<Response>();
+    const calls: Record<string, unknown[]> = {};
+    const state: Record<string, unknown> = {
+      selected: { trackName: 'Song', artistName: 'Artist' }, lyrics: 'dream', words: valid.words,
+      query: 'yesterday', searchRequest: { current: 0 }, geniusRequest: { current: 0 }, encodeURIComponent,
+      isValidEntry, ensureEntryOwner: () => 'owner-1', document: { cookie: 'lyricards_owner=owner-1' }, readEntryOwner,
+      cacheServerEntries: () => {}, setSyncWarning: () => {},
+      postEntry: async () => new Response(null, { status: 201 }),
+      fetch: () => response.promise, crypto,
+    };
+    for (const name of ['setStatus', 'setSaving', 'setHistory', 'setQuery', 'setSongs', 'setSearchStatus', 'setSelected', 'setLyrics', 'setDetails', 'setGeniusUrl', 'setGeniusStatus', 'setGeniusLoading', 'setLoading', 'setSearching']) {
+      calls[name] = [];
+      state[name] = (value: unknown) => { calls[name].push(value); };
+    }
+    const search = runInNewContext(`${stripTypeScriptTypes(handlers)}; searchSongs({ preventDefault() {} });`, state);
+    await runInNewContext(`${stripTypeScriptTypes(handlers)}; save();`, state);
+    const searchingAfterSave = calls.setSearching.at(-1);
+    response.resolve(Response.json({ results: [{ trackId: 1, trackName: 'Yesterday', artistName: 'The Beatles' }] }, { status: searchStatus }));
+    await search;
+    assert.deepEqual(calls.setQuery, ['']);
+    assert.equal(calls.setSongs.length, 1, 'only the save should update the results');
+    assert.deepEqual(calls.setSearchStatus, ['検索中…', '']);
+    assert.equal(searchingAfterSave, false);
   }
 });
