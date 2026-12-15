@@ -105,6 +105,23 @@ void test('Genius tries the title-only query after the artist-qualified query ti
   verifyRequests(['genius.com', 'genius.com']);
 });
 
+void test('Genius prefers the selected artist among same-title songs in the fallback search', async t => {
+  const url = 'https://genius.com/Adele-hello-lyrics';
+  const verifyRequests = mockUpstream(t, (_host, _expire, requestUrl) => {
+    const query = requestUrl.searchParams.get('q');
+    if (query === 'Hello Adele') return Response.json({ response: { sections: [] } });
+    assert.equal(query, 'Hello');
+    return Response.json({ response: { sections: [{ type: 'song', hits: [
+      { type: 'song', result: { title: 'Hello', artist_names: 'Lionel Richie', url: 'https://genius.com/Lionel-richie-hello-lyrics' } },
+      { type: 'song', result: { title: 'Hello', artist_names: 'Adele', url } },
+    ] }] } });
+  });
+  const response = await lookupGenius(new Request('https://example.test/api/genius?song=Hello&artist=Adele'));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { url });
+  verifyRequests(['genius.com', 'genius.com']);
+});
+
 for (const [song, artist, expectedQuery] of [
   ['Peaches (feat. Daniel Caesar & Giveon)', 'Justin Bieber', 'Peaches Justin Bieber'],
   ['Old Town Road (feat. Billy Ray Cyrus) (Remix)', 'Lil Nas X', 'Old Town Road Lil Nas X'],

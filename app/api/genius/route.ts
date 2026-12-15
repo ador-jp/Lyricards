@@ -63,18 +63,20 @@ export async function GET(request: Request) {
   const expectedTitle = normalize(song);
   const expectedArtist = normalize(artist);
   const cacheControl = 'public, max-age=3600, s-maxage=86400';
-  const combinedResults = artist ? await searchGenius(`${song} ${artist}`) : [];
-  const artistMatch = expectedTitles.map(title => combinedResults?.find(result => {
+  const findArtistMatch = (results: Awaited<ReturnType<typeof searchGenius>>) => expectedTitles.map(title => results?.find(result => {
     const resultArtist = normalize(result.artist_names);
     return normalize(result.title) === title
       && (resultArtist.includes(expectedArtist) || expectedArtist.includes(resultArtist));
   })).find(result => result !== undefined);
+  const combinedResults = artist ? await searchGenius(`${song} ${artist}`) : [];
+  const artistMatch = findArtistMatch(combinedResults);
   if (artistMatch) {
     return Response.json({ url: artistMatch.url }, { headers: { 'cache-control': cacheControl } });
   }
 
   const titleResults = await searchGenius(song);
-  const titleMatch = expectedTitles.map(title => titleResults?.find(result => normalize(result.title) === title)).find(result => result !== undefined)
+  const titleMatch = (artist ? findArtistMatch(titleResults) : undefined)
+    ?? expectedTitles.map(title => titleResults?.find(result => normalize(result.title) === title)).find(result => result !== undefined)
     ?? titleResults?.find(result => normalize(result.title).startsWith(`${expectedTitle} `));
   if (titleMatch) {
     return Response.json(
